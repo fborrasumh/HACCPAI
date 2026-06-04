@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HACCP Analyzer · IA</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --bg2: #161b22;
+    --bg3: #1c2128;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #e6edf3;
+    --text2: #7d8590;
+    --text3: #4d5a66;
+    --accent: #2ea043;
+    --accent2: #238636;
+    --accent-glow: rgba(46,160,67,0.15);
+    --danger: #da3633;
+    --danger-bg: rgba(218,54,51,0.12);
+    --warn: #d29922;
+    --warn-bg: rgba(210,153,34,0.12);
+    --info: #388bfd;
+    --info-bg: rgba(56,139,253,0.12);
+    --success-bg: rgba(46,160,67,0.12);
+    --radius: 8px;
+    --radius-lg: 12px;
+    --font: 'JetBrains Mono', 'Fira Code', monospace;
+    --font-sans: -apple-system, 'Segoe UI', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 14px; min-height: 100vh; }
+
+  /* LAYOUT */
+  .app { display: flex; height: 100vh; overflow: hidden; }
+  .sidebar { width: 220px; min-width: 220px; background: var(--bg2); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 0; overflow-y: auto; }
+  .main { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+  .topbar { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 12px 24px; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 10; }
+  .content { padding: 28px 32px; max-width: 960px; }
+
+  /* SIDEBAR */
+  .sidebar-logo { padding: 20px 16px 16px; border-bottom: 1px solid var(--border); }
+  .logo-title { font-size: 18px; font-weight: 700; letter-spacing: -0.5px; color: var(--text); font-family: var(--font); }
+  .logo-sub { font-size: 11px; color: var(--text2); margin-top: 2px; letter-spacing: 0.5px; text-transform: uppercase; }
+  .logo-dot { color: var(--accent); }
+  .sidebar-nav { padding: 12px 8px; flex: 1; }
+  .nav-section { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--text3); padding: 8px 8px 4px; font-weight: 600; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius); cursor: pointer; color: var(--text2); font-size: 13px; transition: all 0.15s; margin-bottom: 2px; border: none; background: none; width: 100%; text-align: left; }
+  .nav-item:hover { background: var(--bg3); color: var(--text); }
+  .nav-item.active { background: var(--accent-glow); color: var(--accent); border: 1px solid rgba(46,160,67,0.25); }
+  .nav-item .step-num { width: 20px; height: 20px; border-radius: 50%; background: var(--bg3); display: flex; align-items: center; justify-content: center; font-size: 10px; font-family: var(--font); font-weight: 700; flex-shrink: 0; }
+  .nav-item.active .step-num { background: var(--accent); color: #fff; }
+  .nav-item.done .step-num { background: var(--accent2); color: #fff; }
+  .nav-item.done { color: var(--text); }
+  .sidebar-footer { padding: 12px 16px; border-top: 1px solid var(--border); }
+  .api-status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--danger); }
+  .status-dot.ok { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+
+  /* TOPBAR */
+  .topbar-title { font-size: 15px; font-weight: 600; font-family: var(--font); }
+  .topbar-badge { font-size: 11px; padding: 3px 8px; border-radius: 20px; border: 1px solid var(--border2); color: var(--text2); font-family: var(--font); }
+  .topbar-spacer { flex: 1; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: var(--radius); border: 1px solid var(--border2); background: transparent; color: var(--text); cursor: pointer; font-size: 13px; font-family: var(--font-sans); transition: all 0.15s; white-space: nowrap; }
+  .btn:hover { background: var(--bg3); border-color: var(--border2); }
+  .btn-primary { background: var(--accent); border-color: var(--accent2); color: #fff; font-weight: 600; }
+  .btn-primary:hover { background: #3fb950; }
+  .btn-danger { background: var(--danger-bg); border-color: rgba(218,54,51,0.3); color: #ff7b7b; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-sm { padding: 4px 10px; font-size: 12px; }
+
+  /* SECTIONS */
+  .section { display: none; }
+  .section.active { display: block; }
+  .section-header { margin-bottom: 24px; }
+  .section-title { font-size: 22px; font-weight: 700; font-family: var(--font); letter-spacing: -0.5px; }
+  .section-desc { color: var(--text2); margin-top: 6px; font-size: 14px; line-height: 1.6; }
+
+  /* CARDS */
+  .card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; margin-bottom: 16px; }
+  .card-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; font-family: var(--font); }
+  .card-title .tag { font-size: 10px; padding: 2px 7px; border-radius: 20px; font-weight: 500; }
+  .tag-info { background: var(--info-bg); color: var(--info); border: 1px solid rgba(56,139,253,0.25); }
+  .tag-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(210,153,34,0.25); }
+  .tag-danger { background: var(--danger-bg); color: #ff7b7b; border: 1px solid rgba(218,54,51,0.25); }
+  .tag-success { background: var(--success-bg); color: var(--accent); border: 1px solid rgba(46,160,67,0.25); }
+
+  /* FORM ELEMENTS */
+  label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 5px; font-weight: 500; letter-spacing: 0.2px; }
+  input[type=text], input[type=password], input[type=number], select, textarea {
+    width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-size: 13px; padding: 8px 12px; font-family: var(--font-sans); transition: border-color 0.15s; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  textarea { resize: vertical; line-height: 1.5; }
+  .input-group { margin-bottom: 14px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+
+  /* API KEY */
+  .apikey-wrap { position: relative; }
+  .apikey-wrap input { padding-right: 80px; font-family: var(--font); font-size: 12px; }
+  .apikey-actions { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: flex; gap: 4px; }
+  .apikey-actions button { background: var(--bg3); border: 1px solid var(--border); color: var(--text2); border-radius: 5px; padding: 3px 8px; font-size: 11px; cursor: pointer; }
+  .apikey-actions button:hover { color: var(--text); }
+
+  /* PROCESS BUILDER */
+  .process-stage { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; position: relative; }
+  .process-stage-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .stage-num { width: 28px; height: 28px; border-radius: 50%; background: var(--info-bg); border: 1px solid rgba(56,139,253,0.3); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--info); font-family: var(--font); flex-shrink: 0; }
+  .stage-remove { position: absolute; top: 12px; right: 12px; background: none; border: none; color: var(--text3); cursor: pointer; font-size: 16px; }
+  .stage-remove:hover { color: var(--danger); }
+
+  /* HAZARD TABLE */
+  .hazard-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .hazard-table th { text-align: left; padding: 8px 12px; font-size: 11px; font-weight: 600; color: var(--text2); border-bottom: 1px solid var(--border); letter-spacing: 0.5px; text-transform: uppercase; }
+  .hazard-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .hazard-table tr:last-child td { border-bottom: none; }
+  .hazard-table tr:hover td { background: var(--bg3); }
+  .risk-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .risk-high { background: var(--danger-bg); color: #ff7b7b; border: 1px solid rgba(218,54,51,0.3); }
+  .risk-medium { background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(210,153,34,0.3); }
+  .risk-low { background: var(--success-bg); color: var(--accent); border: 1px solid rgba(46,160,67,0.3); }
+  .ccp-badge { background: var(--danger-bg); color: #ff7b7b; border: 1px solid rgba(218,54,51,0.3); padding: 2px 7px; border-radius: 20px; font-size: 10px; font-weight: 700; }
+  .pc-badge { background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(210,153,34,0.3); padding: 2px 7px; border-radius: 20px; font-size: 10px; font-weight: 600; }
+
+  /* PIPELINE */
+  .pipeline { display: flex; flex-direction: column; gap: 12px; }
+  .agent-card { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; display: flex; align-items: flex-start; gap: 14px; }
+  .agent-icon { width: 38px; height: 38px; border-radius: var(--radius); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; font-family: var(--font); font-weight: 700; }
+  .agent-a1 { background: rgba(56,139,253,0.15); color: var(--info); border: 1px solid rgba(56,139,253,0.25); }
+  .agent-a2 { background: rgba(210,153,34,0.15); color: var(--warn); border: 1px solid rgba(210,153,34,0.25); }
+  .agent-a3 { background: rgba(218,54,51,0.15); color: #ff7b7b; border: 1px solid rgba(218,54,51,0.25); }
+  .agent-a4 { background: rgba(46,160,67,0.15); color: var(--accent); border: 1px solid rgba(46,160,67,0.25); }
+  .agent-a5 { background: rgba(163,113,247,0.15); color: #a371f7; border: 1px solid rgba(163,113,247,0.25); }
+  .agent-info { flex: 1; }
+  .agent-name { font-weight: 600; font-size: 13px; font-family: var(--font); }
+  .agent-desc { color: var(--text2); font-size: 12px; margin-top: 3px; line-height: 1.5; }
+  .agent-status { font-size: 11px; margin-top: 8px; display: flex; align-items: center; gap: 5px; }
+  .status-idle { color: var(--text3); }
+  .status-running { color: var(--info); }
+  .status-done { color: var(--accent); }
+  .status-error { color: var(--danger); }
+  .pulse { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .progress-bar-wrap { height: 4px; background: var(--border); border-radius: 2px; margin-top: 10px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.4s ease; }
+
+  /* RESULTS */
+  .result-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+  .stat-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; text-align: center; }
+  .stat-card .val { font-size: 28px; font-weight: 700; font-family: var(--font); }
+  .stat-card .lbl { font-size: 11px; color: var(--text2); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .stat-danger .val { color: #ff7b7b; }
+  .stat-warn .val { color: var(--warn); }
+  .stat-info .val { color: var(--info); }
+  .stat-ok .val { color: var(--accent); }
+
+  .ccp-card { background: var(--bg2); border: 1px solid rgba(218,54,51,0.3); border-left: 3px solid var(--danger); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+  .ccp-card-title { font-size: 14px; font-weight: 600; font-family: var(--font); display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .ccp-detail { font-size: 12px; color: var(--text2); line-height: 1.6; }
+  .ccp-detail strong { color: var(--text); font-weight: 500; }
+  .limit-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+  .limit-table th { text-align: left; padding: 5px 8px; color: var(--text2); font-weight: 500; border-bottom: 1px solid var(--border); }
+  .limit-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  .streaming-text { font-size: 13px; color: var(--text); line-height: 1.7; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; min-height: 80px; white-space: pre-wrap; font-family: var(--font); font-size: 12px; }
+  .cursor { display: inline-block; width: 7px; height: 14px; background: var(--accent); animation: blink 0.8s step-end infinite; vertical-align: middle; margin-left: 2px; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+  .tab-bar { display: flex; gap: 2px; margin-bottom: 20px; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px; }
+  .tab-btn { flex: 1; padding: 7px; border-radius: 6px; border: none; background: none; color: var(--text2); cursor: pointer; font-size: 13px; transition: all 0.15s; }
+  .tab-btn.active { background: var(--bg3); color: var(--text); font-weight: 500; }
+
+  /* PROMPT EDITOR */
+  .prompt-card { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 16px; }
+  .prompt-card-header { padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+  .prompt-card-header:hover { background: var(--bg3); border-radius: var(--radius); }
+  .prompt-card-body { padding: 0 16px 16px; display: none; }
+  .prompt-card-body.open { display: block; }
+  .prompt-card textarea { font-family: var(--font); font-size: 12px; line-height: 1.5; min-height: 120px; }
+
+  /* PROCESS FLOW VIZ */
+  .flow-container { overflow-x: auto; padding: 8px 0 16px; }
+  .flow-row { display: flex; align-items: center; gap: 0; min-width: max-content; }
+  .flow-stage { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; font-size: 12px; text-align: center; min-width: 100px; position: relative; }
+  .flow-stage.ccp { border-color: rgba(218,54,51,0.5); background: var(--danger-bg); }
+  .flow-arrow { color: var(--text3); font-size: 18px; padding: 0 4px; }
+  .flow-stage-label { font-size: 11px; color: var(--text2); margin-top: 3px; }
+
+  /* NOTIFICATION */
+  .notif { position: fixed; top: 16px; right: 16px; background: var(--bg2); border: 1px solid var(--border2); border-radius: var(--radius); padding: 12px 16px; font-size: 13px; z-index: 1000; box-shadow: 0 8px 24px rgba(0,0,0,0.4); transform: translateX(120%); transition: transform 0.3s ease; max-width: 320px; }
+  .notif.show { transform: translateX(0); }
+  .notif.success { border-left: 3px solid var(--accent); }
+  .notif.error { border-left: 3px solid var(--danger); }
+  .notif.warn { border-left: 3px solid var(--warn); }
+
+  /* MISC */
+  hr { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+  .help-text { font-size: 12px; color: var(--text2); margin-top: 5px; line-height: 1.5; }
+  .badge-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--text3); font-size: 14px; }
+  .empty-state svg { margin-bottom: 12px; opacity: 0.3; }
+  .nav-actions { padding: 16px 16px 0; display: flex; gap: 8px; }
+  .scroll-anchor { height: 1px; }
+</style>
+</head>
+<body>
+
+<div class="notif" id="notif"></div>
+
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-title">HACCP<span class="logo-dot">·</span>AI</div>
+      <div class="logo-sub">Análisis de Peligros · PCCs</div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">Configuración</div>
+      <button class="nav-item active" data-section="config" onclick="goTo('config')">
+        <span class="step-num">1</span> Configuración
+      </button>
+      <div class="nav-section" style="margin-top:8px;">Proceso</div>
+      <button class="nav-item" data-section="proceso" onclick="goTo('proceso')">
+        <span class="step-num">2</span> Proceso alimentario
+      </button>
+      <button class="nav-item" data-section="prompts" onclick="goTo('prompts')">
+        <span class="step-num">3</span> Prompts agentes
+      </button>
+      <div class="nav-section" style="margin-top:8px;">Análisis</div>
+      <button class="nav-item" data-section="analisis" onclick="goTo('analisis')">
+        <span class="step-num">4</span> Análisis HACCP
+      </button>
+      <button class="nav-item" data-section="resultados" onclick="goTo('resultados')">
+        <span class="step-num">5</span> Resultados & PCCs
+      </button>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="api-status">
+        <div class="status-dot" id="statusDot"></div>
+        <span id="statusText">API no configurada</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="topbar">
+      <span class="topbar-title" id="topbarTitle">Configuración</span>
+      <span class="topbar-badge" id="topbarBadge">HACCP · ISO 22000</span>
+      <div class="topbar-spacer"></div>
+      <button class="btn btn-sm" onclick="exportJSON()" id="btnExport" style="display:none">↓ Exportar JSON</button>
+      <button class="btn btn-sm btn-primary" onclick="nextSection()" id="btnNext">Siguiente →</button>
+    </div>
+
+    <div class="content">
+
+      <!-- SECCIÓN 1: CONFIGURACIÓN -->
+      <div class="section active" id="sec-config">
+        <div class="section-header">
+          <div class="section-title">Configuración</div>
+          <div class="section-desc">Conecta tu API Key de OpenAI y define el contexto del establecimiento alimentario.</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🔑 OpenAI API Key <span class="tag tag-info">requerida</span></div>
+          <div class="input-group">
+            <label>API Key — guardada solo en sessionStorage, nunca sale del navegador</label>
+            <div class="apikey-wrap">
+              <input type="password" id="apiKeyInput" placeholder="sk-proj-..." />
+              <div class="apikey-actions">
+                <button onclick="toggleKey()">mostrar</button>
+                <button onclick="saveKey()">guardar</button>
+              </div>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="input-group">
+              <label>Modelo</label>
+              <select id="modelSelect">
+                <option value="gpt-4o-mini">gpt-4o-mini — rápido y económico</option>
+                <option value="gpt-4o">gpt-4o — mayor precisión</option>
+                <option value="gpt-4-turbo">gpt-4-turbo</option>
+              </select>
+            </div>
+            <div class="input-group">
+              <label>Temperatura (0 = preciso, 0.7 = creativo)</label>
+              <input type="range" min="0" max="1" step="0.1" value="0.3" id="tempSlider" oninput="document.getElementById('tempVal').textContent=this.value" style="width:100%;margin-top:8px" />
+              <span style="font-size:12px;color:var(--text2)">Valor: <span id="tempVal">0.3</span></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🏭 Contexto del establecimiento</div>
+          <div class="form-row">
+            <div class="input-group">
+              <label>Nombre del establecimiento</label>
+              <input type="text" id="empresa" placeholder="Ej: Cárnicas Mediterráneo S.L." />
+            </div>
+            <div class="input-group">
+              <label>Tipo de actividad</label>
+              <select id="tipoActividad">
+                <option value="">Seleccionar...</option>
+                <option value="industria_carnica">Industria cárnica</option>
+                <option value="lacteos">Lácteos y derivados</option>
+                <option value="pescado">Pescado y mariscos</option>
+                <option value="frutas_verduras">Frutas y verduras</option>
+                <option value="panaderia_pasteleria">Panadería y pastelería</option>
+                <option value="conservas">Conservas y platos preparados</option>
+                <option value="restauracion">Restauración y catering</option>
+                <option value="distribuidora">Distribuidora / almacén</option>
+                <option value="otro">Otro</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="input-group">
+              <label>Producto / línea de producción a analizar</label>
+              <input type="text" id="producto" placeholder="Ej: Jamón cocido loncheado envasado al vacío" />
+            </div>
+            <div class="input-group">
+              <label>Consumidores objetivo / grupo de riesgo</label>
+              <input type="text" id="consumidores" placeholder="Ej: Población general, incluyendo embarazadas" />
+            </div>
+          </div>
+          <div class="input-group">
+            <label>Descripción del producto (materias primas, alérgenos, características fisicoquímicas)</label>
+            <textarea id="descripcionProducto" rows="3" placeholder="Ej: Jamón cocido elaborado con paleta de cerdo, sal, dextrosa, dextrinas, almidones y aditivos (E-250, E-301). Sin gluten. pH ~6.2, aw ~0.97. Envasado al vacío en film multicapa."></textarea>
+          </div>
+          <div class="input-group">
+            <label>Normativa / certificación aplicable</label>
+            <select id="normativa">
+              <option value="reglamento_ce">Reglamento (CE) 852/2004 — Higiene alimentaria</option>
+              <option value="iso22000">ISO 22000:2018 — SGIA</option>
+              <option value="brc">BRC Food Safety</option>
+              <option value="ifs">IFS Food</option>
+              <option value="codex">Codex Alimentarius CAC/RCP 1</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="nav-actions" style="padding:0">
+          <button class="btn btn-primary" onclick="goTo('proceso')">Siguiente: Proceso alimentario →</button>
+        </div>
+      </div>
+
+      <!-- SECCIÓN 2: PROCESO -->
+      <div class="section" id="sec-proceso">
+        <div class="section-header">
+          <div class="section-title">Diagrama de flujo del proceso</div>
+          <div class="section-desc">Define cada etapa del proceso productivo. El sistema las analizará en busca de peligros biológicos, químicos y físicos.</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📋 Etapas del proceso</div>
+          <div id="stagesContainer"></div>
+          <button class="btn" onclick="addStage()" style="margin-top:8px">+ Añadir etapa</button>
+        </div>
+
+        <div class="card" id="flowVizCard" style="display:none">
+          <div class="card-title">🔀 Vista de flujo</div>
+          <div class="flow-container" id="flowViz"></div>
+        </div>
+
+        <div class="nav-actions" style="padding:0">
+          <button class="btn" onclick="goTo('config')">← Atrás</button>
+          <button class="btn btn-primary" onclick="goTo('prompts')">Siguiente: Revisar prompts →</button>
+        </div>
+      </div>
+
+      <!-- SECCIÓN 3: PROMPTS -->
+      <div class="section" id="sec-prompts">
+        <div class="section-header">
+          <div class="section-title">Prompts de los agentes</div>
+          <div class="section-desc">Personaliza las instrucciones que recibe cada agente de análisis. Las variables en <code style="background:var(--bg);padding:1px 5px;border-radius:4px;font-size:12px">{llaves}</code> se sustituyen automáticamente.</div>
+        </div>
+
+        <div id="promptCards"></div>
+
+        <div class="nav-actions" style="padding:0">
+          <button class="btn" onclick="goTo('proceso')">← Atrás</button>
+          <button class="btn btn-primary" onclick="goTo('analisis')">Siguiente: Analizar →</button>
+        </div>
+      </div>
+
+      <!-- SECCIÓN 4: ANÁLISIS -->
+      <div class="section" id="sec-analisis">
+        <div class="section-header">
+          <div class="section-title">Análisis HACCP multi-agente</div>
+          <div class="section-desc">5 agentes especializados analizan peligros, evalúan riesgos, determinan PCCs y generan el plan de control.</div>
+        </div>
+
+        <div class="pipeline" id="pipelineCards">
+          <!-- populated by JS -->
+        </div>
+
+        <div id="streamBox" style="display:none;margin-top:16px">
+          <div class="card-title" style="font-size:12px;color:var(--text2);margin-bottom:8px;font-family:var(--font)">Salida del agente activo</div>
+          <div class="streaming-text" id="streamText"></div>
+        </div>
+
+        <div class="progress-bar-wrap" style="margin-top:16px">
+          <div class="progress-bar-fill" id="mainProgress" style="width:0%"></div>
+        </div>
+
+        <div style="display:flex;gap:10px;margin-top:16px">
+          <button class="btn" onclick="goTo('proceso')">← Atrás</button>
+          <button class="btn btn-danger" id="btnStop" onclick="stopAnalysis()" style="display:none">⏹ Detener</button>
+          <button class="btn btn-primary" id="btnStart" onclick="startAnalysis()">▶ Iniciar análisis HACCP</button>
+        </div>
+      </div>
+
+      <!-- SECCIÓN 5: RESULTADOS -->
+      <div class="section" id="sec-resultados">
+        <div class="section-header">
+          <div class="section-title">Resultados & Puntos Críticos de Control</div>
+          <div class="section-desc">Análisis completo con identificación de peligros, evaluación de riesgos, árbol de decisión y plan HACCP.</div>
+        </div>
+
+        <div class="result-summary" id="resultSummary">
+          <div class="stat-card stat-info"><div class="val" id="statEtapas">—</div><div class="lbl">Etapas analizadas</div></div>
+          <div class="stat-card stat-danger"><div class="val" id="statCCPs">—</div><div class="lbl">CCPs identificados</div></div>
+          <div class="stat-card stat-warn"><div class="val" id="statPCs">—</div><div class="lbl">Preg. de control</div></div>
+          <div class="stat-card stat-ok"><div class="val" id="statPeligros">—</div><div class="lbl">Peligros totales</div></div>
+        </div>
+
+        <div class="tab-bar">
+          <button class="tab-btn active" onclick="switchTab('ccps')">PCCs & Límites críticos</button>
+          <button class="tab-btn" onclick="switchTab('hazards')">Tabla de peligros</button>
+          <button class="tab-btn" onclick="switchTab('plan')">Plan HACCP</button>
+          <button class="tab-btn" onclick="switchTab('report')">Informe ejecutivo</button>
+        </div>
+
+        <div id="tab-ccps">
+          <div id="ccpsList"><div class="empty-state">Completa el análisis para ver los PCCs</div></div>
+        </div>
+        <div id="tab-hazards" style="display:none">
+          <div class="card" style="padding:0;overflow:hidden">
+            <table class="hazard-table" id="hazardTable">
+              <thead><tr>
+                <th>Etapa</th><th>Tipo peligro</th><th>Descripción</th>
+                <th>P</th><th>G</th><th>Riesgo</th><th>Medida preventiva</th><th>CCP/PC</th>
+              </tr></thead>
+              <tbody id="hazardBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div id="tab-plan" style="display:none">
+          <div id="planContent"><div class="empty-state">Completa el análisis para ver el plan HACCP</div></div>
+        </div>
+        <div id="tab-report" style="display:none">
+          <div id="reportContent"><div class="empty-state">Completa el análisis para ver el informe</div></div>
+        </div>
+
+        <div style="display:flex;gap:10px;margin-top:20px">
+          <button class="btn" onclick="exportJSON()" id="btnExportResult">↓ Exportar JSON</button>
+          <button class="btn" onclick="exportReport()">📄 Informe HTML</button>
+          <button class="btn btn-primary" onclick="goTo('analisis')">← Volver al análisis</button>
+        </div>
+      </div>
+
+    </div><!-- end .content -->
+  </main>
+</div>
+
+<script>
+// ====== STATE ======
+const state = {
+  apiKey: '',
+  model: 'gpt-4o-mini',
+  temp: 0.3,
+  empresa: '',
+  tipoActividad: '',
+  producto: '',
+  consumidores: '',
+  descripcionProducto: '',
+  normativa: '',
+  stages: [],
+  results: null,
+  running: false,
+  abortController: null,
+};
+
+const defaultPrompts = {
+  p1: {
+    label: 'A1 — Identificador de peligros',
+    color: 'agent-a1',
+    desc: 'Identifica sistemáticamente todos los peligros biológicos, químicos y físicos en cada etapa',
+    system: `Eres un experto en seguridad alimentaria y análisis HACCP con 20 años de experiencia.
+Tu misión es identificar TODOS los peligros potenciales en cada etapa del proceso de {producto}.
+Para cada peligro indica: tipo (B=biológico, Q=químico, F=físico), descripción, fuente/origen, y grupos de consumidores más vulnerables.
+Responde SOLO en JSON con estructura: {"etapas":[{"nombre":"...","peligros":[{"tipo":"B|Q|F","descripcion":"...","fuente":"...","agente":"..."}]}]}
+Sé exhaustivo. Normativa aplicable: {normativa}.`,
+    user: `Proceso: {producto}
+Empresa: {empresa} | Actividad: {tipoActividad}
+Descripción del producto: {descripcionProducto}
+Consumidores objetivo: {consumidores}
+
+Etapas del proceso:
+{etapas}
+
+Identifica todos los peligros biológicos, químicos y físicos.`
+  },
+  p2: {
+    label: 'A2 — Evaluador de riesgos (P×G)',
+    color: 'agent-a2',
+    desc: 'Evalúa probabilidad y gravedad de cada peligro según la matriz de riesgo Codex',
+    system: `Eres un evaluador de riesgos alimentarios experto en matrices P×G del Codex Alimentarius.
+Para cada peligro identificado evalúa:
+- Probabilidad de ocurrencia (P): 1=muy baja, 2=baja, 3=media, 4=alta, 5=muy alta
+- Gravedad del efecto sobre la salud (G): 1=insignificante, 2=menor, 3=moderada, 4=grave, 5=catastrófica
+- Riesgo = P × G → bajo(<6), medio(6-15), alto(>15)
+Responde SOLO en JSON: {"evaluaciones":[{"etapa":"...","peligro":"...","tipo":"...","P":n,"G":n,"riesgo":"bajo|medio|alto","justificacion":"...","medida_preventiva":"..."}]}`,
+    user: `Producto: {producto}
+Peligros identificados por A1:
+{resultadoA1}
+Evalúa probabilidad y gravedad según criterios Codex/ISO 22000.`
+  },
+  p3: {
+    label: 'A3 — Árbol de decisión CCP',
+    color: 'agent-a3',
+    desc: 'Aplica el árbol de decisión del Codex para determinar si cada peligro es un CCP o PC',
+    system: `Eres un especialista en determinación de Puntos Críticos de Control según el Árbol de Decisión del Codex Alimentarius (CAC/RCP 1).
+Para cada peligro de riesgo MEDIO o ALTO aplica las 4 preguntas del árbol:
+Q1: ¿Existen medidas preventivas para este peligro? (si no → no es CCP, modifica proceso)
+Q2: ¿Está esta etapa diseñada específicamente para eliminar/reducir el peligro a nivel aceptable? 
+Q3: ¿Podría contaminación por este peligro superar niveles aceptables o aumentar a niveles inaceptables?
+Q4: ¿Una etapa posterior eliminará o reducirá el peligro a nivel aceptable?
+→ Si Q2=sí o (Q3=sí y Q4=no) → CCP. Si no → Punto de Control (PC).
+Responde SOLO en JSON: {"determinacion":[{"etapa":"...","peligro":"...","Q1":true,"Q2":true,"Q3":true,"Q4":false,"es_ccp":true,"justificacion":"..."}]}`,
+    user: `Producto: {producto}
+Evaluación de riesgos A2:
+{resultadoA2}
+Aplica el árbol de decisión para determinar CCPs.`
+  },
+  p4: {
+    label: 'A4 — Diseñador de límites críticos',
+    color: 'agent-a4',
+    desc: 'Define límites críticos, monitoreo y acciones correctoras para cada CCP',
+    system: `Eres un tecnólogo alimentario experto en establecimiento de límites críticos y sistemas de monitoreo HACCP.
+Para cada CCP identificado define:
+- Límite crítico (LC): valor medible que separa lo seguro de lo inaceptable (temperatura, pH, Aw, tiempo, concentración, etc.)
+- Parámetro de monitoreo: qué medir, cómo, cuándo, con qué frecuencia, quién
+- Acción correctora: qué hacer si se supera el LC
+- Registros requeridos: documentación obligatoria
+- Verificación: procedimiento para confirmar que el CCP está bajo control
+Basa los valores en Reglamento (CE) 2073/2005, legislación vigente y literatura científica.
+Responde SOLO en JSON: {"ccps":[{"etapa":"...","peligro":"...","LC_min":...,"LC_max":...,"parametro":"...","monitoreo":"...","frecuencia":"...","responsable":"...","accion_correctora":"...","registros":"...","verificacion":"..."}]}`,
+    user: `Producto: {producto}
+CCPs determinados por A3:
+{resultadoA3}
+Define límites críticos y procedimientos de control para cada CCP.`
+  },
+  p5: {
+    label: 'A5 — Síntesis: Plan HACCP completo',
+    color: 'agent-a5',
+    desc: 'Integra todos los análisis y genera el plan HACCP completo con informe ejecutivo',
+    system: `Eres el agente de síntesis. Integra los resultados de todos los agentes anteriores y genera:
+1. Resumen ejecutivo del análisis HACCP
+2. Tabla resumen de todos los peligros con evaluación de riesgo
+3. Plan HACCP completo (hoja de trabajo HACCP) para los CCPs
+4. Recomendaciones de mejora del proceso
+5. Lista de verificación de prerrequisitos (PPRs) necesarios
+El informe debe cumplir con {normativa}.
+Responde en JSON: {"resumen_ejecutivo":"...","recomendaciones":["..."],"pprs_necesarios":["..."],"conclusion":"...","nivel_conformidad":"alto|medio|bajo"}`,
+    user: `Producto: {producto} | Empresa: {empresa}
+Resumen de análisis:
+- Etapas: {numEtapas}
+- Peligros identificados: {numPeligros}
+- CCPs determinados: {numCCPs}
+
+Datos A1: {resultadoA1}
+Evaluación A2: {resultadoA2}
+Árbol decisión A3: {resultadoA3}
+Límites críticos A4: {resultadoA4}
+
+Genera el plan HACCP completo y el informe ejecutivo.`
+  }
+};
+
+let prompts = JSON.parse(JSON.stringify(defaultPrompts));
+let analysisResults = {};
+
+// ====== NAV ======
+function goTo(section) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('sec-' + section).classList.add('active');
+  document.querySelector(`[data-section="${section}"]`).classList.add('active');
+  const titles = { config: 'Configuración', proceso: 'Proceso alimentario', prompts: 'Prompts agentes', analisis: 'Análisis HACCP', resultados: 'Resultados & PCCs' };
+  document.getElementById('topbarTitle').textContent = titles[section] || section;
+  document.getElementById('btnExport').style.display = section === 'resultados' ? '' : 'none';
+  if (section === 'prompts') renderPromptEditor();
+  if (section === 'analisis') renderPipeline();
+}
+
+function nextSection() {
+  const sections = ['config', 'proceso', 'prompts', 'analisis', 'resultados'];
+  const current = document.querySelector('.nav-item.active')?.dataset.section;
+  const idx = sections.indexOf(current);
+  if (idx < sections.length - 1) goTo(sections[idx + 1]);
+}
+
+// ====== API KEY ======
+function saveKey() {
+  const val = document.getElementById('apiKeyInput').value.trim();
+  if (!val) return notify('Introduce tu API Key', 'error');
+  state.apiKey = val;
+  sessionStorage.setItem('haccp_key', val);
+  document.getElementById('statusDot').classList.add('ok');
+  document.getElementById('statusText').textContent = 'API configurada';
+  notify('API Key guardada en sesión', 'success');
+}
+function toggleKey() {
+  const inp = document.getElementById('apiKeyInput');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+window.addEventListener('load', () => {
+  const k = sessionStorage.getItem('haccp_key');
+  if (k) { state.apiKey = k; document.getElementById('apiKeyInput').value = k; document.getElementById('statusDot').classList.add('ok'); document.getElementById('statusText').textContent = 'API configurada'; }
+  initStages();
+});
+
+// ====== STAGES ======
+const defaultStages = [
+  { nombre: 'Recepción de materias primas', tipo: 'recepcion', descripcion: '' },
+  { nombre: 'Almacenamiento en frío', tipo: 'almacenamiento', descripcion: '' },
+  { nombre: 'Preparación / Despiece', tipo: 'preparacion', descripcion: '' },
+  { nombre: 'Tratamiento térmico (cocción)', tipo: 'coccion', descripcion: '' },
+  { nombre: 'Enfriamiento', tipo: 'enfriamiento', descripcion: '' },
+  { nombre: 'Envasado al vacío', tipo: 'envasado', descripcion: '' },
+  { nombre: 'Etiquetado', tipo: 'etiquetado', descripcion: '' },
+  { nombre: 'Almacenamiento producto terminado', tipo: 'almacenamiento_pt', descripcion: '' },
+  { nombre: 'Distribución / Expedición', tipo: 'distribucion', descripcion: '' },
+];
+
+function initStages() {
+  state.stages = defaultStages.map((s, i) => ({ ...s, id: i }));
+  renderStages();
+}
+
+function renderStages() {
+  const c = document.getElementById('stagesContainer');
+  c.innerHTML = '';
+  state.stages.forEach((s, i) => {
+    const div = document.createElement('div');
+    div.className = 'process-stage';
+    div.innerHTML = `
+      <div class="process-stage-header">
+        <div class="stage-num">${i + 1}</div>
+        <input type="text" value="${s.nombre}" onchange="state.stages[${i}].nombre=this.value;updateFlowViz()" style="flex:1;font-weight:500" placeholder="Nombre de la etapa">
+        <select onchange="state.stages[${i}].tipo=this.value" style="width:160px">
+          ${['recepcion','almacenamiento','preparacion','coccion','enfriamiento','pasteurizacion','esterilizacion','envasado','etiquetado','distribucion','almacenamiento_pt','limpieza','inspeccion','otro'].map(t => `<option value="${t}" ${s.tipo===t?'selected':''}>${t.charAt(0).toUpperCase()+t.slice(1).replace(/_/g,' ')}</option>`).join('')}
+        </select>
+        <button class="stage-remove" onclick="removeStage(${i})">✕</button>
+      </div>
+      <div>
+        <label>Descripción / parámetros del proceso (temperatura, tiempo, equipos...)</label>
+        <input type="text" value="${s.descripcion}" onchange="state.stages[${i}].descripcion=this.value" placeholder="Ej: 72°C durante 15 segundos, pasteurizador HTST">
+      </div>`;
+    c.appendChild(div);
+  });
+  updateFlowViz();
+}
+
+function addStage() {
+  const id = Date.now();
+  state.stages.push({ id, nombre: `Etapa ${state.stages.length + 1}`, tipo: 'otro', descripcion: '' });
+  renderStages();
+}
+function removeStage(i) {
+  state.stages.splice(i, 1);
+  renderStages();
+}
+function updateFlowViz() {
+  const card = document.getElementById('flowVizCard');
+  if (state.stages.length === 0) { card.style.display = 'none'; return; }
+  card.style.display = '';
+  const viz = document.getElementById('flowViz');
+  viz.innerHTML = `<div class="flow-row">${state.stages.map((s, i) => `
+    <div class="flow-stage">
+      <div style="font-size:11px;font-weight:600">${i + 1}</div>
+      <div style="font-size:11px;margin-top:2px">${s.nombre}</div>
+    </div>${i < state.stages.length - 1 ? '<div class="flow-arrow">→</div>' : ''}`).join('')}</div>`;
+}
+
+// ====== PROMPT EDITOR ======
+function renderPromptEditor() {
+  const c = document.getElementById('promptCards');
+  c.innerHTML = '';
+  Object.entries(prompts).forEach(([key, p]) => {
+    const div = document.createElement('div');
+    div.className = 'prompt-card';
+    div.innerHTML = `
+      <div class="prompt-card-header" onclick="togglePrompt('${key}')">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="agent-icon ${p.color}" style="width:30px;height:30px;font-size:12px">${key.toUpperCase()}</div>
+          <div>
+            <div style="font-size:13px;font-weight:600;font-family:var(--font)">${p.label}</div>
+            <div style="font-size:12px;color:var(--text2)">${p.desc}</div>
+          </div>
+        </div>
+        <span style="color:var(--text3);font-size:12px">▼</span>
+      </div>
+      <div class="prompt-card-body" id="pb_${key}">
+        <div class="input-group"><label>System prompt</label>
+          <textarea rows="6" id="sys_${key}" onchange="prompts['${key}'].system=this.value">${p.system}</textarea></div>
+        <div class="input-group"><label>User prompt (variables disponibles: {producto}, {empresa}, {etapas}, {normativa}, {resultadoA1}...)</label>
+          <textarea rows="4" id="usr_${key}" onchange="prompts['${key}'].user=this.value">${p.user}</textarea></div>
+        <button class="btn btn-sm" onclick="resetPrompt('${key}')">↺ Restaurar por defecto</button>
+      </div>`;
+    c.appendChild(div);
+  });
+}
+function togglePrompt(key) {
+  const body = document.getElementById('pb_' + key);
+  body.classList.toggle('open');
+}
+function resetPrompt(key) {
+  prompts[key] = JSON.parse(JSON.stringify(defaultPrompts[key]));
+  renderPromptEditor();
+}
+
+// ====== PIPELINE RENDER ======
+function renderPipeline() {
+  const c = document.getElementById('pipelineCards');
+  const agents = [
+    { key:'p1', label:'A1', name:'Identificador de peligros', desc:'Identifica peligros B/Q/F en todas las etapas' },
+    { key:'p2', label:'A2', name:'Evaluador de riesgos (P×G)', desc:'Matriz de probabilidad × gravedad Codex' },
+    { key:'p3', label:'A3', name:'Árbol de decisión CCP', desc:'Determina CCPs según árbol de decisión Codex' },
+    { key:'p4', label:'A4', name:'Diseñador de límites críticos', desc:'Límites, monitoreo y acciones correctoras' },
+    { key:'p5', label:'A5', name:'Síntesis: Plan HACCP', desc:'Informe ejecutivo y plan HACCP completo' },
+  ];
+  const colors = ['agent-a1','agent-a2','agent-a3','agent-a4','agent-a5'];
+  c.innerHTML = agents.map((a, i) => `
+    <div class="agent-card" id="agentCard_${a.key}">
+      <div class="agent-icon ${colors[i]}">${a.label}</div>
+      <div class="agent-info">
+        <div class="agent-name">${a.name}</div>
+        <div class="agent-desc">${a.desc}</div>
+        <div class="agent-status status-idle" id="agentStatus_${a.key}">● En espera</div>
+      </div>
+    </div>`).join('');
+}
+
+// ====== ANALYSIS ======
+let stopFlag = false;
+
+async function startAnalysis() {
+  const key = state.apiKey || sessionStorage.getItem('haccp_key');
+  if (!key) return notify('Configura tu API Key primero', 'error');
+  if (state.stages.length < 3) return notify('Define al menos 3 etapas del proceso', 'warn');
+  const producto = document.getElementById('producto').value.trim();
+  if (!producto) return notify('Define el producto a analizar en Configuración', 'warn');
+
+  state.apiKey = key;
+  state.modelo = document.getElementById('modelSelect').value;
+  state.temp = parseFloat(document.getElementById('tempSlider').value);
+  state.empresa = document.getElementById('empresa').value;
+  state.tipoActividad = document.getElementById('tipoActividad').value;
+  state.producto = producto;
+  state.consumidores = document.getElementById('consumidores').value;
+  state.descripcionProducto = document.getElementById('descripcionProducto').value;
+  state.normativa = document.getElementById('normativa').value;
+
+  stopFlag = false;
+  analysisResults = {};
+  document.getElementById('btnStart').disabled = true;
+  document.getElementById('btnStop').style.display = '';
+  document.getElementById('streamBox').style.display = '';
+  document.getElementById('mainProgress').style.width = '0%';
+  renderPipeline();
+
+  const steps = ['p1','p2','p3','p4','p5'];
+  for (let i = 0; i < steps.length; i++) {
+    if (stopFlag) break;
+    await runAgent(steps[i], i, steps.length);
+    document.getElementById('mainProgress').style.width = ((i + 1) / steps.length * 100) + '%';
+  }
+
+  document.getElementById('btnStart').disabled = false;
+  document.getElementById('btnStop').style.display = 'none';
+  if (!stopFlag) {
+    buildResults();
+    goTo('resultados');
+    notify('Análisis HACCP completado', 'success');
+  }
+}
+
+function stopAnalysis() {
+  stopFlag = true;
+  notify('Análisis detenido', 'warn');
+  document.getElementById('btnStart').disabled = false;
+  document.getElementById('btnStop').style.display = 'none';
+}
+
+function fillVars(template, extra = {}) {
+  const vars = {
+    producto: state.producto,
+    empresa: state.empresa,
+    tipoActividad: state.tipoActividad,
+    consumidores: state.consumidores,
+    descripcionProducto: state.descripcionProducto,
+    normativa: state.normativa,
+    etapas: state.stages.map((s, i) => `${i + 1}. ${s.nombre}${s.descripcion ? ' ('+s.descripcion+')' : ''}`).join('\n'),
+    numEtapas: state.stages.length,
+    ...extra
+  };
+  return template.replace(/\{(\w+)\}/g, (_, k) => vars[k] !== undefined ? vars[k] : `{${k}}`);
+}
+
+async function runAgent(key, idx, total) {
+  setAgentStatus(key, 'running', '⟳ Procesando...');
+  const streamEl = document.getElementById('streamText');
+  streamEl.innerHTML = '';
+  let cursor = document.createElement('span');
+  cursor.className = 'cursor';
+  streamEl.appendChild(cursor);
+
+  const extra = {};
+  if (analysisResults.p1) extra.resultadoA1 = JSON.stringify(analysisResults.p1).substring(0, 3000);
+  if (analysisResults.p2) extra.resultadoA2 = JSON.stringify(analysisResults.p2).substring(0, 3000);
+  if (analysisResults.p3) extra.resultadoA3 = JSON.stringify(analysisResults.p3).substring(0, 3000);
+  if (analysisResults.p4) extra.resultadoA4 = JSON.stringify(analysisResults.p4).substring(0, 3000);
+  if (analysisResults.p3) extra.numCCPs = countCCPs();
+  if (analysisResults.p1) extra.numPeligros = countPeligros();
+
+  const systemPrompt = fillVars(prompts[key].system, extra);
+  const userPrompt = fillVars(prompts[key].user, extra);
+
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 4096,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: userPrompt }],
+        stream: true
+      })
+    });
+
+    let fullText = '';
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+
+    while (true) {
+      if (stopFlag) { reader.cancel(); break; }
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = decoder.decode(value);
+      const lines = chunk.split('\n');
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          try {
+            const data = JSON.parse(line.slice(6));
+            if (data.type === 'content_block_delta' && data.delta?.text) {
+              fullText += data.delta.text;
+              streamEl.textContent = fullText;
+              streamEl.appendChild(cursor);
+              streamEl.scrollTop = streamEl.scrollHeight;
+            }
+          } catch {}
+        }
+      }
+    }
+
+    cursor.remove();
+    // try parse JSON from response
+    try {
+      const jsonMatch = fullText.match(/\{[\s\S]*\}/);
+      if (jsonMatch) analysisResults[key] = JSON.parse(jsonMatch[0]);
+      else analysisResults[key] = { raw: fullText };
+    } catch { analysisResults[key] = { raw: fullText }; }
+
+    setAgentStatus(key, 'done', '✓ Completado');
+    markNavDone(key);
+  } catch (err) {
+    setAgentStatus(key, 'error', '✗ Error: ' + err.message);
+    notify('Error en ' + key + ': ' + err.message, 'error');
+  }
+}
+
+function setAgentStatus(key, cls, text) {
+  const el = document.getElementById('agentStatus_' + key);
+  if (!el) return;
+  el.className = 'agent-status status-' + cls;
+  if (cls === 'running') el.innerHTML = `<span class="pulse">●</span> ${text}`;
+  else el.textContent = (cls === 'done' ? '✓ ' : cls === 'error' ? '✗ ' : '● ') + text;
+}
+function markNavDone(key) {}
+function countCCPs() {
+  if (!analysisResults.p3?.determinacion) return '?';
+  return analysisResults.p3.determinacion.filter(d => d.es_ccp).length;
+}
+function countPeligros() {
+  if (!analysisResults.p1?.etapas) return '?';
+  return analysisResults.p1.etapas.reduce((sum, e) => sum + (e.peligros?.length || 0), 0);
+}
+
+// ====== BUILD RESULTS ======
+function buildResults() {
+  const r1 = analysisResults.p1;
+  const r2 = analysisResults.p2;
+  const r3 = analysisResults.p3;
+  const r4 = analysisResults.p4;
+  const r5 = analysisResults.p5;
+
+  const numEtapas = state.stages.length;
+  const numPeligros = r1?.etapas ? r1.etapas.reduce((s, e) => s + (e.peligros?.length || 0), 0) : 0;
+  const numCCPs = r3?.determinacion ? r3.determinacion.filter(d => d.es_ccp).length : 0;
+  const numPCs = r3?.determinacion ? r3.determinacion.filter(d => !d.es_ccp).length : 0;
+
+  document.getElementById('statEtapas').textContent = numEtapas;
+  document.getElementById('statCCPs').textContent = numCCPs;
+  document.getElementById('statPCs').textContent = numPCs;
+  document.getElementById('statPeligros').textContent = numPeligros;
+
+  buildCCPs(r3, r4);
+  buildHazardTable(r1, r2, r3);
+  buildPlan(r4);
+  buildReport(r5, numEtapas, numPeligros, numCCPs);
+}
+
+function buildCCPs(r3, r4) {
+  const el = document.getElementById('ccpsList');
+  if (!r3?.determinacion) { el.innerHTML = '<div class="empty-state">No se encontraron datos de CCPs</div>'; return; }
+  const ccps = r3.determinacion.filter(d => d.es_ccp);
+  if (ccps.length === 0) { el.innerHTML = '<div class="empty-state">No se identificaron CCPs en este proceso</div>'; return; }
+  el.innerHTML = ccps.map(ccp => {
+    const limite = r4?.ccps?.find(c => c.etapa === ccp.etapa && (c.peligro === ccp.peligro || ccp.peligro?.includes(c.peligro)));
+    return `<div class="ccp-card">
+      <div class="ccp-card-title">
+        <span class="ccp-badge">CCP</span>
+        <span>${ccp.etapa}</span>
+        <span style="font-weight:400;color:var(--text2);font-size:12px">— ${ccp.peligro || ''}</span>
+      </div>
+      <div class="ccp-detail">
+        <strong>Justificación:</strong> ${ccp.justificacion || 'Ver análisis completo'}<br>
+        ${limite ? `<strong>Árbol de decisión:</strong> Q1=${ccp.Q1?'Sí':'No'} · Q2=${ccp.Q2?'Sí':'No'} · Q3=${ccp.Q3?'Sí':'No'} · Q4=${ccp.Q4?'Sí':'No'}<br>` : ''}
+      </div>
+      ${limite ? `<table class="limit-table">
+        <tr><th>Parámetro</th><th>Límite crítico</th><th>Monitoreo</th><th>Frecuencia</th><th>Responsable</th></tr>
+        <tr>
+          <td>${limite.parametro || '—'}</td>
+          <td>${limite.LC_min !== undefined ? 'Min: '+limite.LC_min : ''} ${limite.LC_max !== undefined ? 'Max: '+limite.LC_max : ''}</td>
+          <td>${limite.monitoreo || '—'}</td>
+          <td>${limite.frecuencia || '—'}</td>
+          <td>${limite.responsable || '—'}</td>
+        </tr>
+        <tr><th colspan="2">Acción correctora</th><th colspan="3">Verificación</th></tr>
+        <tr><td colspan="2">${limite.accion_correctora || '—'}</td><td colspan="3">${limite.verificacion || '—'}</td></tr>
+        <tr><th colspan="5">Registros requeridos</th></tr>
+        <tr><td colspan="5">${limite.registros || '—'}</td></tr>
+      </table>` : '<div class="ccp-detail" style="margin-top:8px;color:var(--warn)">⚠ Datos de A4 no disponibles para este CCP</div>'}
+    </div>`;
+  }).join('');
+}
+
+function buildHazardTable(r1, r2, r3) {
+  const tbody = document.getElementById('hazardBody');
+  if (!r1?.etapas) { tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:20px;color:var(--text3)">Sin datos</td></tr>'; return; }
+  const rows = [];
+  r1.etapas.forEach(etapa => {
+    (etapa.peligros || []).forEach(p => {
+      const eval_ = r2?.evaluaciones?.find(e => e.etapa === etapa.nombre && (e.peligro === p.descripcion || p.descripcion?.includes(e.peligro?.substring(0,15))));
+      const det = r3?.determinacion?.find(d => d.etapa === etapa.nombre && (d.peligro === p.descripcion || p.descripcion?.includes(d.peligro?.substring(0,15))));
+      const risk = eval_?.riesgo || 'bajo';
+      const riskBadge = `<span class="risk-badge risk-${risk === 'alto' ? 'high' : risk === 'medio' ? 'medium' : 'low'}">${risk}</span>`;
+      const ccpBadge = det?.es_ccp ? `<span class="ccp-badge">CCP</span>` : det ? `<span class="pc-badge">PC</span>` : '—';
+      rows.push(`<tr>
+        <td style="font-weight:500">${etapa.nombre}</td>
+        <td><span style="font-size:11px;padding:2px 6px;border-radius:20px;${p.tipo==='B'?'background:var(--danger-bg);color:#ff7b7b':p.tipo==='Q'?'background:var(--warn-bg);color:var(--warn)':'background:var(--info-bg);color:var(--info)'}">${p.tipo==='B'?'Biológico':p.tipo==='Q'?'Químico':'Físico'}</span></td>
+        <td>${p.descripcion || '—'}</td>
+        <td style="text-align:center">${eval_?.P || '—'}</td>
+        <td style="text-align:center">${eval_?.G || '—'}</td>
+        <td>${riskBadge}</td>
+        <td style="font-size:12px;color:var(--text2)">${eval_?.medida_preventiva || '—'}</td>
+        <td>${ccpBadge}</td>
+      </tr>`);
+    });
+  });
+  tbody.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="8" style="text-align:center;padding:20px;color:var(--text3)">Sin datos de peligros</td></tr>';
+}
+
+function buildPlan(r4) {
+  const el = document.getElementById('planContent');
+  if (!r4?.ccps || r4.ccps.length === 0) {
+    el.innerHTML = '<div class="empty-state">Sin datos del plan HACCP</div>'; return;
+  }
+  el.innerHTML = `<div class="card" style="padding:0;overflow:hidden">
+    <table class="hazard-table">
+      <thead><tr>
+        <th>CCP</th><th>Etapa</th><th>Peligro</th><th>Límite crítico</th>
+        <th>Monitoreo</th><th>Frecuencia</th><th>Acción correctora</th><th>Registros</th>
+      </tr></thead>
+      <tbody>
+        ${r4.ccps.map((c, i) => `<tr>
+          <td><span class="ccp-badge">CCP${i + 1}</span></td>
+          <td style="font-weight:500">${c.etapa}</td>
+          <td style="font-size:12px;color:var(--text2)">${c.peligro}</td>
+          <td style="font-size:12px">${c.LC_min !== undefined ? 'Min: '+c.LC_min+' ' : ''}${c.LC_max !== undefined ? 'Max: '+c.LC_max : ''}</td>
+          <td style="font-size:12px">${c.monitoreo}</td>
+          <td style="font-size:12px">${c.frecuencia}</td>
+          <td style="font-size:12px">${c.accion_correctora}</td>
+          <td style="font-size:12px">${c.registros}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+  </div>`;
+}
+
+function buildReport(r5, nE, nP, nC) {
+  const el = document.getElementById('reportContent');
+  if (!r5) { el.innerHTML = '<div class="empty-state">Sin informe de síntesis</div>'; return; }
+  const conformidad = r5.nivel_conformidad || 'medio';
+  el.innerHTML = `
+    <div class="card">
+      <div class="card-title">📋 Resumen ejecutivo <span class="tag ${conformidad==='alto'?'tag-success':conformidad==='medio'?'tag-warn':'tag-danger'}">Conformidad ${conformidad}</span></div>
+      <p style="font-size:13px;line-height:1.7;color:var(--text)">${r5.resumen_ejecutivo || '—'}</p>
+    </div>
+    ${r5.recomendaciones?.length ? `<div class="card">
+      <div class="card-title">💡 Recomendaciones de mejora</div>
+      <ul style="font-size:13px;line-height:1.9;color:var(--text);padding-left:18px">
+        ${r5.recomendaciones.map(r => `<li>${r}</li>`).join('')}
+      </ul>
+    </div>` : ''}
+    ${r5.pprs_necesarios?.length ? `<div class="card">
+      <div class="card-title">🛡️ Prerrequisitos (PPRs) necesarios</div>
+      <div class="badge-row">${r5.pprs_necesarios.map(p => `<span class="tag tag-info">${p}</span>`).join('')}</div>
+    </div>` : ''}
+    ${r5.conclusion ? `<div class="card">
+      <div class="card-title">✅ Conclusión</div>
+      <p style="font-size:13px;line-height:1.7">${r5.conclusion}</p>
+    </div>` : ''}`;
+}
+
+// ====== TABS ======
+function switchTab(tab) {
+  ['ccps','hazards','plan','report'].forEach(t => {
+    document.getElementById('tab-'+t).style.display = t === tab ? '' : 'none';
+  });
+  document.querySelectorAll('.tab-btn').forEach((b, i) => {
+    b.classList.toggle('active', ['ccps','hazards','plan','report'][i] === tab);
+  });
+}
+
+// ====== EXPORT ======
+function exportJSON() {
+  const data = { config: { empresa: state.empresa, producto: state.producto, normativa: state.normativa }, stages: state.stages, results: analysisResults, timestamp: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `HACCP_${state.producto.replace(/\s+/g,'_')}_${new Date().toISOString().split('T')[0]}.json`;
+  a.click();
+}
+
+function exportReport() {
+  const r3 = analysisResults.p3;
+  const r4 = analysisResults.p4;
+  const r5 = analysisResults.p5;
+  const ccps = r3?.determinacion?.filter(d => d.es_ccp) || [];
+  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Informe HACCP — ${state.producto}</title>
+  <style>body{font-family:sans-serif;max-width:900px;margin:40px auto;color:#222;line-height:1.6}h1{color:#1a1a2e}h2{color:#16213e;border-bottom:2px solid #2ea043;padding-bottom:6px}table{width:100%;border-collapse:collapse;margin:16px 0}th{background:#1a1a2e;color:white;padding:8px}td{border:1px solid #ddd;padding:8px}.ccp-tag{background:#da3633;color:white;padding:2px 8px;border-radius:20px;font-size:12px;font-weight:bold}.header{background:linear-gradient(135deg,#1a1a2e,#16213e);color:white;padding:32px;border-radius:8px;margin-bottom:32px}</style>
+  </head><body>
+  <div class="header"><h1 style="color:white;border:none">HACCP · Análisis de Peligros y Puntos Críticos de Control</h1>
+  <p><strong>Producto:</strong> ${state.producto} | <strong>Empresa:</strong> ${state.empresa || 'N/D'}<br>
+  <strong>Fecha:</strong> ${new Date().toLocaleDateString('es-ES')} | <strong>Normativa:</strong> ${state.normativa}</p></div>
+  <h2>1. Descripción del producto</h2><p>${state.descripcionProducto || 'No especificada'}</p>
+  <h2>2. Etapas del proceso</h2><ol>${state.stages.map(s => `<li><strong>${s.nombre}</strong>${s.descripcion?' — '+s.descripcion:''}</li>`).join('')}</ol>
+  <h2>3. Puntos Críticos de Control (${ccps.length} identificados)</h2>
+  ${ccps.map((c, i) => {
+    const l = r4?.ccps?.find(x => x.etapa === c.etapa);
+    return `<h3><span class="ccp-tag">CCP${i+1}</span> ${c.etapa} — ${c.peligro||''}</h3>
+    <p>${c.justificacion||''}</p>${l?`<table><tr><th>Límite crítico</th><th>Monitoreo</th><th>Acción correctora</th></tr>
+    <tr><td>${l.LC_min!==undefined?'Min: '+l.LC_min+' ':''} ${l.LC_max!==undefined?'Max: '+l.LC_max:''}</td><td>${l.monitoreo||''} — ${l.frecuencia||''}</td><td>${l.accion_correctora||''}</td></tr></table>`:''}`;
+  }).join('')}
+  <h2>4. Informe ejecutivo</h2><p>${r5?.resumen_ejecutivo||'Ver análisis completo'}</p>
+  ${r5?.recomendaciones?.length?`<h2>5. Recomendaciones</h2><ul>${r5.recomendaciones.map(r=>`<li>${r}</li>`).join('')}</ul>`:''}
+  <p style="margin-top:40px;color:#999;font-size:12px">Generado con HACCP·AI — ${new Date().toLocaleString('es-ES')}</p>
+  </body></html>`;
+  const blob = new Blob([html], { type: 'text/html' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `Informe_HACCP_${state.producto.replace(/\s+/g,'_')}.html`;
+  a.click();
+}
+
+// ====== NOTIFY ======
+function notify(msg, type = 'success') {
+  const el = document.getElementById('notif');
+  el.textContent = msg; el.className = `notif show ${type}`;
+  setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+// Init
+renderStages();
+renderPipeline();
+</script>
+</body>
+</html>
